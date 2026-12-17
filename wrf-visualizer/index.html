@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WRF 可视化平台 · 气象数据交互展示</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">W</div>
+    <div>
+      <h1>WRF 可视化平台</h1>
+      <p>Weather Research &amp; Forecasting · 输出场交互分析</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span id="dataBadge" class="badge badge-muted">未载入数据</span>
+    <button id="btnJJJ" class="btn" title="载入内置的京津冀 WRF 输出文件（约 20 MB）">
+      <span class="ico">◎</span> 京津冀样例
+    </button>
+    <button id="btnDemo" class="btn btn-primary" title="生成一组仿真的 WRF 数据用于体验">
+      <span class="ico">▶</span> 演示数据
+    </button>
+    <button id="btnOpen" class="btn" title="打开本地 NetCDF / WRF 输出文件">
+      <span class="ico">↥</span> 打开文件
+    </button>
+    <input type="file" id="fileInput" accept=".nc,.cdf,.nc4,application/netcdf" hidden>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- ============ 左侧控制面板 ============ -->
+  <aside class="sidebar">
+
+    <section class="panel">
+      <div class="panel-head"><h2>数据源</h2></div>
+      <div class="panel-body">
+        <div id="fileInfo" class="file-info empty">
+          <div class="empty-icon">◫</div>
+          <p>尚未载入文件</p>
+          <span>点击「演示数据」立即体验，<br>或打开本地 WRF 输出文件（NetCDF）</span>
+        </div>
+        <div id="fileMeta" class="meta-grid" hidden></div>
+      </div>
+    </section>
+
+    <section class="panel flex-col">
+      <div class="panel-head">
+        <h2>变量</h2>
+        <span id="varCount" class="count">0</span>
+      </div>
+      <div class="panel-body no-pad">
+        <div class="search-wrap">
+          <span class="search-ico">⌕</span>
+          <input id="varSearch" type="text" placeholder="搜索变量名 / 描述…" autocomplete="off">
+        </div>
+        <div id="varList" class="var-list">
+          <div class="list-empty">载入数据后显示变量</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>维度与时刻</h2></div>
+      <div class="panel-body">
+        <div class="field">
+          <div class="field-label"><span>时间步</span><span id="timeLabel" class="field-value">—</span></div>
+          <div class="slider-row">
+            <button id="btnPlay" class="icon-btn" title="播放时间序列">▶</button>
+            <input id="timeSlider" type="range" min="0" max="0" value="0" disabled>
+          </div>
+        </div>
+        <div class="field" id="levelField" hidden>
+          <div class="field-label"><span>垂直层数</span><span id="levelLabel" class="field-value">—</span></div>
+          <div class="slider-row">
+            <button id="levelDown" class="icon-btn" title="上一层">−</button>
+            <input id="levelSlider" type="range" min="0" max="0" value="0" disabled>
+            <button id="levelUp" class="icon-btn" title="下一层">+</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>显示设置</h2></div>
+      <div class="panel-body">
+        <div class="field">
+          <label class="field-label" for="colormapSel"><span>色标方案</span></label>
+          <select id="colormapSel" class="select">
+            <option value="ncl">NCL 默认 (彩虹)</option>
+            <option value="turbo">Turbo</option>
+            <option value="hot">热力 (Hot)</option>
+            <option value="coolwarm">冷暖 (Cool-Warm)</option>
+            <option value="terrain">地形 (Terrain)</option>
+            <option value="grayscale">灰度</option>
+          </select>
+        </div>
+        <div class="field">
+          <div class="field-label"><span>数值范围</span><span id="rangeMode" class="field-value">自动</span></div>
+          <div class="range-row">
+            <input id="minInput" class="num" type="number" step="any" placeholder="最小" disabled>
+            <span class="dash">—</span>
+            <input id="maxInput" class="num" type="number" step="any" placeholder="最大" disabled>
+            <button id="btnAutoRange" class="mini-btn active" title="自动按数据范围缩放">自动</button>
+          </div>
+        </div>
+        <div class="toggle-grid">
+          <label class="toggle"><input id="chkSmooth" type="checkbox" checked><span></span>平滑填色</label>
+          <label class="toggle"><input id="chkContour" type="checkbox"><span></span>等值线</label>
+          <label class="toggle"><input id="chkWind" type="checkbox"><span></span>风矢量</label>
+          <label class="toggle"><input id="chkGrid" type="checkbox" checked><span></span>经纬网</label>
+        </div>
+      </div>
+    </section>
+
+  </aside>
+
+  <!-- ============ 主视图 ============ -->
+  <main class="main">
+    <div class="view-head">
+      <div class="view-title">
+        <span id="viewVar" class="view-var">—</span>
+        <span id="viewDesc" class="view-desc">请选择一个变量进行展示</span>
+      </div>
+      <div class="view-tools">
+        <span id="zoomLabel" class="zoom-label">100%</span>
+        <button id="btnZoomIn" class="tool-btn" title="放大">＋</button>
+        <button id="btnZoomOut" class="tool-btn" title="缩小">－</button>
+        <button id="btnReset" class="tool-btn" title="重置视图">⟲</button>
+      </div>
+    </div>
+
+    <div id="canvasWrap" class="canvas-wrap">
+      <canvas id="mapCanvas"></canvas>
+      <div id="tooltip" class="tooltip" hidden></div>
+      <div id="emptyHint" class="empty-hint">
+        <div class="hint-icon">◎</div>
+        <h3>等待数据载入</h3>
+        <p>点击左上角「演示数据」快速体验<br>或打开您自己的 WRF 输出文件</p>
+      </div>
+      <div class="map-hint">滚轮缩放 · 拖拽平移 · 悬停读数</div>
+    </div>
+
+    <div class="bottom-bar">
+      <div class="colorbar-box">
+        <canvas id="colorbarCanvas" width="360" height="46"></canvas>
+        <div id="colorbarLabels" class="cb-labels"></div>
+      </div>
+      <div id="stats" class="stats">
+        <div class="stat"><span class="stat-k">最小值</span><span class="stat-v" id="statMin">—</span></div>
+        <div class="stat"><span class="stat-k">最大值</span><span class="stat-v" id="statMax">—</span></div>
+        <div class="stat"><span class="stat-k">平均值</span><span class="stat-v" id="statMean">—</span></div>
+        <div class="stat"><span class="stat-k">网格</span><span class="stat-v" id="statGrid">—</span></div>
+      </div>
+    </div>
+  </main>
+
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="vendor/netcdfjs.js"></script>
+<script src="js/colormaps.js"></script>
+<script src="js/wrf-data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
